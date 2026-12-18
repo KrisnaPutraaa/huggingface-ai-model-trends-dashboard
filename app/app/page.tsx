@@ -5,7 +5,7 @@ import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
-// import statis: data ter-bundle saat build, chart dirender sinkron (tanpa race fetch)
+// static import: data is bundled at build time, so charts render synchronously (no fetch race)
 import dataJson from "../public/data/hf_monthly.json";
 
 type Tag = "text-generation" | "text-to-image" | "text-to-video";
@@ -16,21 +16,21 @@ type Data = {
 };
 
 const TAGS: Tag[] = ["text-generation", "text-to-image", "text-to-video"];
-// Warna sistem Apple
+// Apple system colors
 const COLORS: Record<Tag, string> = { "text-generation": "#007aff", "text-to-image": "#34c759", "text-to-video": "#ff9500" };
-const label = (t: string) => (t === "text-generation" ? "Teks" : t === "text-to-image" ? "Gambar" : "Video");
+const label = (t: string) => (t === "text-generation" ? "Text" : t === "text-to-image" ? "Image" : "Video");
 const YEAR_COLORS = ["#d2d2d7", "#a1a1a6", "#5ac8fa", "#007aff", "#5856d6"];
 
-const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-const fmt = (n: number) => Math.round(n).toLocaleString("id-ID");
-const pct = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
-const fmtShort = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}rb` : `${Math.round(n)}`);
-const fmtMonth = (m: string) => `${BULAN[Number(m.slice(5, 7)) - 1]} ’${m.slice(2, 4)}`;
-const fmtMonthLong = (m: string) => `${BULAN_PANJANG[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const PARTIAL = "2026-12"; // data diambil 15 Des 2026
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+const pct = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+const fmtShort = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k` : `${Math.round(n)}`);
+const fmtMonth = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ’${m.slice(2, 4)}`;
+const fmtMonthLong = (m: string) => `${MONTHS_LONG[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const PARTIAL = "2026-12"; // data retrieved 15 Dec 2026
 
-// Gaya chart bersama
+// Shared chart styles
 const W = 1020, H = 340, HALF = 460;
 const grid = <CartesianGrid stroke="#ececf0" vertical={false} />;
 const tick = { fill: "#86868b", fontSize: 11 };
@@ -54,7 +54,7 @@ function ThemeToggle() {
     setTheme(next);
   };
   return (
-    <button className="theme-btn" onClick={toggle} aria-label="Ganti mode terang/malam" title="Mode terang/malam">
+    <button className="theme-btn" onClick={toggle} aria-label="Toggle light/dark mode" title="Light/dark mode">
       {theme === "dark" ? (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <circle cx="12" cy="12" r="4.5" />
@@ -82,7 +82,7 @@ function Legend({ items }: { items: { name: string; color: string; dashed?: bool
   );
 }
 
-// Regresi linear (setara numpy.polyfit derajat 1) pada indeks bulan
+// Linear regression (equivalent to numpy.polyfit degree 1) over the month index
 function linfit(vals: number[]) {
   const n = vals.length;
   if (n < 2) return { slope: 0, intercept: vals[0] ?? 0 };
@@ -97,7 +97,7 @@ export default function Dashboard() {
   const data = dataJson as unknown as Data;
   const allYears = useMemo(() => [...new Set(data.monthly.map((r) => r.month.slice(0, 4)))], [data]);
 
-  // ---------- State filter ----------
+  // ---------- Filter state ----------
   const [cats, setCats] = useState<Tag[]>([...TAGS]);
   const [yFrom, setYFrom] = useState(allYears[0]);
   const [yTo, setYTo] = useState(allYears[allYears.length - 1]);
@@ -108,7 +108,7 @@ export default function Dashboard() {
   const reset = () => { setCats([...TAGS]); setYFrom(allYears[0]); setYTo(allYears[allYears.length - 1]); setFocus("text-generation"); };
   const isDefault = cats.length === 3 && yFrom === allYears[0] && yTo === allYears[allYears.length - 1] && focus === "text-generation";
 
-  // ---------- Data turunan ----------
+  // ---------- Derived data ----------
   const rows = useMemo(() => data.monthly.filter((r) => r.month.slice(0, 4) >= yFrom && r.month.slice(0, 4) <= yTo), [data, yFrom, yTo]);
   const years = allYears.filter((y) => y >= yFrom && y <= yTo);
   const sumCats = (r: Row) => cats.reduce((s, t) => s + r[t], 0);
@@ -155,31 +155,31 @@ export default function Dashboard() {
   const heatMax = Math.max(1, ...rows.map((r) => r[focus]));
   const top5 = [...rows].sort((a, b) => sumCats(b) - sumCats(a)).slice(0, 5);
 
-  // ---------- Insight otomatis (berubah mengikuti filter) ----------
+  // ---------- Automatic insights (follow the filters) ----------
   const insights = useMemo(() => {
     const out: string[] = [];
     if (!rows.length) return out;
     const dom = [...cats].sort((a, b) => totals[b] - totals[a])[0];
-    out.push(`${label(dom)} mendominasi dengan ${fmt(totals[dom])} model (${pct((totals[dom] / totalSel) * 100)}) dari ${fmt(totalSel)} model baru pada ${yFrom === yTo ? yFrom : `${yFrom}–${yTo}`}.`);
+    out.push(`${label(dom)} dominates with ${fmt(totals[dom])} models (${pct((totals[dom] / totalSel) * 100)}) of ${fmt(totalSel)} new models in ${yFrom === yTo ? yFrom : `${yFrom}–${yTo}`}.`);
     const peak = [...rows].sort((a, b) => sumCats(b) - sumCats(a))[0];
-    out.push(`Puncak bulanan terjadi pada ${fmtMonthLong(peak.month)} dengan ${fmt(sumCats(peak))} model baru.`);
+    out.push(`The monthly peak was ${fmtMonthLong(peak.month)} with ${fmt(sumCats(peak))} new models.`);
     const lastY = years[years.length - 1], prevY = years[years.length - 2];
     if (prevY) {
       const ms = rows.filter((r) => r.month.startsWith(lastY) && r.month !== PARTIAL).map((r) => r.month.slice(5));
       const s = (y: string) => rows.filter((r) => r.month.startsWith(y) && ms.includes(r.month.slice(5))).reduce((a, r) => a + sumCats(r), 0);
       const a = s(lastY), b = s(prevY);
       if (ms.length && b > 0) {
-        const span = ms.length === 12 ? "" : ` (periode ${BULAN[Number(ms[0]) - 1]}–${BULAN[Number(ms[ms.length - 1]) - 1]})`;
-        out.push(`Model baru ${lastY} ${a >= b ? "naik" : "turun"} ${pct(Math.abs((a / b - 1) * 100))} dibanding ${prevY}${span}.`);
+        const span = ms.length === 12 ? "" : ` (${MONTHS[Number(ms[0]) - 1]}–${MONTHS[Number(ms[ms.length - 1]) - 1]})`;
+        out.push(`New models in ${lastY} were ${a >= b ? "up" : "down"} ${pct(Math.abs((a / b - 1) * 100))} compared with ${prevY}${span}.`);
       }
     }
     const slopes = cats.map((t) => ({ t, s: linfit(rows.map((r) => r[t])).slope }));
-    out.push(`Kemiringan tren linear: ${slopes.map(({ t, s }) => `${label(t)} ${s >= 0 ? "+" : ""}${s.toLocaleString("id-ID", { maximumFractionDigits: 1 })}`).join(" · ")} model/bulan.`);
+    out.push(`Linear trend slope: ${slopes.map(({ t, s }) => `${label(t)} ${s >= 0 ? "+" : ""}${s.toLocaleString("en-US", { maximumFractionDigits: 1 })}`).join(" · ")} models/month.`);
     if (cats.includes("text-to-video")) {
       const firstVid = data.monthly.find((r) => r["text-to-video"] > 0);
-      out.push(`Model video masih kecil (${pct((totals["text-to-video"] / totalSel) * 100)} dari total); model video pertama dalam data muncul ${firstVid ? fmtMonthLong(firstVid.month) : "-"}.`);
+      out.push(`Video models are still small (${pct((totals["text-to-video"] / totalSel) * 100)} of the total); the first video model in the data appeared in ${firstVid ? fmtMonthLong(firstVid.month) : "-"}.`);
     }
-    if (yTo === "2026") out.push("Desember 2026 hanya berisi data sampai 15 Desember, jadi nilainya tidak sebanding dengan bulan penuh.");
+    if (yTo === "2026") out.push("December 2026 only covers data up to 15 December, so it is not comparable with a full month.");
     return out;
   }, [data, rows, cats, totals, totalSel, years, yFrom, yTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -193,9 +193,9 @@ export default function Dashboard() {
           <span className="nav-brand">HF Model Trends</span>
           <div className="nav-right">
             <div className="nav-links">
-              <a href="#ringkasan">Ringkasan</a>
-              <a href="#visualisasi">Visualisasi</a>
-              <a href="#tren">Analisis Tren</a>
+              <a href="#summary">Summary</a>
+              <a href="#charts">Charts</a>
+              <a href="#trend">Trend Analysis</a>
               <a href="#insight">Insight</a>
             </div>
             <ThemeToggle />
@@ -206,16 +206,16 @@ export default function Dashboard() {
       <main className="container">
         <header className="hero">
           <p className="eyebrow">Data Visualization · Hugging Face API</p>
-          <h1>Tren Pertumbuhan Model AI di Hugging Face.</h1>
+          <h1>The Growth of AI Models on Hugging Face.</h1>
           <p className="lead">
-            Bagaimana model teks, gambar, dan video berkembang dari Maret 2022 hingga Desember 2026, dibaca dari {fmt(data.monthly.reduce((s, r) => s + TAGS.reduce((a, t) => a + r[t], 0), 0))} model.
+            How text, image and video models grew from March 2022 to December 2026, based on {fmt(data.monthly.reduce((s, r) => s + TAGS.reduce((a, t) => a + r[t], 0), 0))} models.
           </p>
         </header>
 
-        {/* ---------- Filter ---------- */}
-        <div className="filters" id="ringkasan">
+        {/* ---------- Filters ---------- */}
+        <div className="filters" id="summary">
           <div className="filter-group">
-            <span className="filter-label">Kategori</span>
+            <span className="filter-label">Category</span>
             <div className="chips">
               {TAGS.map((t) => (
                 <button key={t} className={`chip ${cats.includes(t) ? "on" : ""}`} onClick={() => toggleCat(t)} aria-pressed={cats.includes(t)}>
@@ -225,13 +225,13 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="filter-group">
-            <span className="filter-label">Rentang tahun</span>
+            <span className="filter-label">Year range</span>
             <div className="selects">
-              <select value={yFrom} onChange={(e) => { setYFrom(e.target.value); if (e.target.value > yTo) setYTo(e.target.value); }} aria-label="Tahun awal">
+              <select value={yFrom} onChange={(e) => { setYFrom(e.target.value); if (e.target.value > yTo) setYTo(e.target.value); }} aria-label="Start year">
                 {allYears.map((y) => <option key={y}>{y}</option>)}
               </select>
-              <span className="filter-sep">s/d</span>
-              <select value={yTo} onChange={(e) => { setYTo(e.target.value); if (e.target.value < yFrom) setYFrom(e.target.value); }} aria-label="Tahun akhir">
+              <span className="filter-sep">to</span>
+              <select value={yTo} onChange={(e) => { setYTo(e.target.value); if (e.target.value < yFrom) setYFrom(e.target.value); }} aria-label="End year">
                 {allYears.map((y) => <option key={y}>{y}</option>)}
               </select>
             </div>
@@ -242,34 +242,34 @@ export default function Dashboard() {
         <section>
           <div className="stats">
             <div className="stat dark">
-              <div className="label">Model baru · {range}</div>
+              <div className="label">New models · {range}</div>
               <div className="value">{fmt(totalSel)}</div>
-              <div className="sub">{rows.length} bulan · {cats.length === 3 ? "semua kategori" : cats.map(label).join(" + ")}</div>
+              <div className="sub">{rows.length} months · {cats.length === 3 ? "all categories" : cats.map(label).join(" + ")}</div>
             </div>
             {TAGS.map((t) => (
               <div className={`stat ${cats.includes(t) ? "" : "muted"}`} key={t}>
                 <div className="label"><i className="dot" style={{ background: COLORS[t] }} />{label(t)}</div>
                 <div className="value">{fmt(totals[t])}</div>
-                <div className="sub">{cats.includes(t) ? `${pct((totals[t] / totalSel) * 100)} dari kategori terpilih` : "tidak dipilih"} · {t}</div>
+                <div className="sub">{cats.includes(t) ? `${pct((totals[t] / totalSel) * 100)} of selected categories` : "not selected"} · {t}</div>
               </div>
             ))}
           </div>
           <div className="note">
-            Catatan data: <code>createdAt</code> sebelum {data.meta.valid_from} adalah nilai default API, sehingga periode valid dimulai Maret 2022.
-            Data diambil {data.meta.retrieved}; Desember 2026 belum satu bulan penuh (ditandai *). Total dipindai: 1.097.646 model.
+            Data note: <code>createdAt</code> values before {data.meta.valid_from} are an API default, so the valid period starts in March 2022.
+            Data retrieved {data.meta.retrieved}; December 2026 is not a full month (marked *). Total scanned: 1,097,646 models.
           </div>
         </section>
 
-        <section id="visualisasi">
+        <section id="charts">
           <div className="section-head">
-            <h2>Empat cara membaca datanya.</h2>
-            <p>Line, area, multiple series, dan seasonal plot. Semua mengikuti filter di atas.</p>
+            <h2>Four ways to read the data.</h2>
+            <p>Line, area, multiple series and seasonal plots. All of them follow the filters above.</p>
           </div>
 
           <div className="chart-card">
             <div className="kicker">01 · Line Plot</div>
-            <h3>Model baru per bulan</h3>
-            <p className="desc">Jumlah model baru yang diunggah setiap bulan untuk tiap kategori.</p>
+            <h3>New models per month</h3>
+            <p className="desc">Number of new models uploaded each month, per category.</p>
             <Legend items={tagLegend} />
             <div className="chart-scroll">
               <LineChart data={rows} width={W} height={H} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
@@ -286,8 +286,8 @@ export default function Dashboard() {
 
           <div className="chart-card">
             <div className="kicker">02 · Stacked Area</div>
-            <h3>Komposisi model baru per bulan</h3>
-            <p className="desc">Volume total model baru per bulan, ditumpuk per kategori untuk melihat porsi masing-masing.</p>
+            <h3>Composition of new models per month</h3>
+            <p className="desc">Total volume of new models per month, stacked by category to show each share.</p>
             <Legend items={tagLegend} />
             <div className="chart-scroll">
               <AreaChart data={rows} width={W} height={H} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
@@ -312,8 +312,8 @@ export default function Dashboard() {
 
           <div className="chart-card">
             <div className="kicker">03 · Multiple Time Series</div>
-            <h3>Akumulasi total model</h3>
-            <p className="desc">Jumlah kumulatif tiap kategori sejak awal rentang terpilih. Label langsung di ujung garis, tanpa legend, agar tidak menjadi spaghetti chart.</p>
+            <h3>Cumulative model count</h3>
+            <p className="desc">Cumulative count per category since the start of the selected range. Labels sit at the end of each line instead of a legend, to avoid a spaghetti chart.</p>
             <div className="chart-scroll">
               <LineChart data={cum} width={W} height={H} margin={{ top: 8, right: 90, left: 0, bottom: 0 }}>
                 {grid}
@@ -335,8 +335,8 @@ export default function Dashboard() {
 
           <div className="chart-card">
             <div className="kicker">04 · Seasonal Plot</div>
-            <h3>Pola bulanan antar tahun · {label(focus)}</h3>
-            <p className="desc">Model baru per bulan (Jan–Des) untuk kategori terpilih; setiap garis mewakili satu tahun untuk melihat pola musiman.</p>
+            <h3>Monthly pattern across years · {label(focus)}</h3>
+            <p className="desc">New models per month (Jan–Dec) for the selected category; each line is one year, to reveal seasonal patterns.</p>
             <div className="seg">
               {TAGS.map((t) => (
                 <button key={t} className={focus === t ? "on" : ""} onClick={() => setFocus(t)}>{label(t)}</button>
@@ -346,9 +346,9 @@ export default function Dashboard() {
             <div className="chart-scroll">
               <LineChart data={seasonal} width={W} height={H} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 {grid}
-                <XAxis dataKey="m" tickFormatter={(m) => BULAN[Number(m) - 1]} {...axis} />
+                <XAxis dataKey="m" tickFormatter={(m) => MONTHS[Number(m) - 1]} {...axis} />
                 <YAxis tickFormatter={fmtShort} {...axis} width={48} />
-                <Tooltip {...tooltipStyle} labelFormatter={(m) => BULAN[Number(m) - 1]} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
+                <Tooltip {...tooltipStyle} labelFormatter={(m) => MONTHS[Number(m) - 1]} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
                 {years.map((y, i) => (
                   <Line key={y} type="monotone" dataKey={y} name={y} dot={false}
                     strokeWidth={i === years.length - 1 ? 2.5 : 1.75} stroke={YEAR_COLORS[allYears.indexOf(y) % YEAR_COLORS.length]} />
@@ -359,8 +359,8 @@ export default function Dashboard() {
 
           <div className="chart-card">
             <div className="kicker">05 · Calendar Heatmap</div>
-            <h3>Kepadatan model baru · {label(focus)}</h3>
-            <p className="desc">Setiap kotak adalah satu bulan; makin pekat warnanya, makin banyak model baru. Kotak kosong berarti di luar periode data.</p>
+            <h3>New model density · {label(focus)}</h3>
+            <p className="desc">Each cell is one month; the darker the color, the more new models. Empty cells are outside the data period.</p>
             <div className="seg">
               {TAGS.map((t) => (
                 <button key={t} className={focus === t ? "on" : ""} onClick={() => setFocus(t)}>{label(t)}</button>
@@ -369,17 +369,17 @@ export default function Dashboard() {
             <div className="chart-scroll">
               <div className="heatmap" style={{ ["--hm" as string]: COLORS[focus] }}>
                 <div />
-                {BULAN.map((b) => <div key={b} className="hm-head">{b}</div>)}
+                {MONTHS.map((b) => <div key={b} className="hm-head">{b}</div>)}
                 {years.map((y) => (
                   <div key={y} style={{ display: "contents" }}>
                     <div className="hm-year">{y}</div>
-                    {BULAN.map((b, i) => {
+                    {MONTHS.map((b, i) => {
                       const m = `${y}-${String(i + 1).padStart(2, "0")}`;
                       const r = rows.find((x) => x.month === m);
                       if (!r) return <div key={m} className="hm-cell empty" />;
                       const v = r[focus];
                       return (
-                        <div key={m} className="hm-cell" title={`${fmtMonthLong(m)}: ${fmt(v)} model${m === PARTIAL ? " (s/d 15 Des)" : ""}`}
+                        <div key={m} className="hm-cell" title={`${fmtMonthLong(m)}: ${fmt(v)} models${m === PARTIAL ? " (through 15 Dec)" : ""}`}
                           style={{ background: `color-mix(in srgb, ${COLORS[focus]} ${Math.round(10 + 90 * (v / heatMax))}%, var(--card))`, color: v / heatMax > 0.55 ? "#fff" : "var(--text)" }}>
                           <span>{fmtShort(v)}{m === PARTIAL ? "*" : ""}</span>
                         </div>
@@ -394,8 +394,8 @@ export default function Dashboard() {
           <div className="grid2">
             <div className="chart-card">
               <div className="kicker">06 · Donut</div>
-              <h3>Porsi kategori</h3>
-              <p className="desc">Kontribusi tiap kategori terhadap total model baru {range}.</p>
+              <h3>Category share</h3>
+              <p className="desc">Each category's contribution to all new models in {range}.</p>
               <div className="donut-wrap">
                 <PieChart width={HALF} height={280}>
                   <Pie data={donut} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={78} outerRadius={118} paddingAngle={2} stroke="none" isAnimationActive={false}>
@@ -405,7 +405,7 @@ export default function Dashboard() {
                 </PieChart>
                 <div className="donut-center">
                   <div className="v">{fmtShort(totalSel)}</div>
-                  <div className="l">model</div>
+                  <div className="l">models</div>
                 </div>
               </div>
               <div className="legend" style={{ justifyContent: "center", margin: 0 }}>
@@ -417,8 +417,8 @@ export default function Dashboard() {
 
             <div className="chart-card">
               <div className="kicker">07 · Bar Chart</div>
-              <h3>Total per tahun</h3>
-              <p className="desc">Model baru per tahun, ditumpuk per kategori. *2026 sampai 15 Desember.</p>
+              <h3>Total per year</h3>
+              <p className="desc">New models per year, stacked by category. *2026 runs through 15 December.</p>
               <div className="chart-scroll">
                 <BarChart data={perYear} width={HALF} height={300} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   {grid}
@@ -436,19 +436,19 @@ export default function Dashboard() {
 
         <div className="spacer" />
 
-        <section id="tren">
+        <section id="trend">
           <div className="section-head">
-            <h2>Arah trennya.</h2>
-            <p>Moving average 3 &amp; 6 bulan dan regresi linear (polyfit derajat 1).</p>
+            <h2>Where the trend is heading.</h2>
+            <p>3- and 6-month moving averages and a linear regression (polyfit degree 1).</p>
           </div>
 
           <div className="chart-card">
-            <div className="kicker">08 · Analisis Tren</div>
-            <h3>Moving average dan garis tren · {label(focus)}</h3>
+            <div className="kicker">08 · Trend Analysis</div>
+            <h3>Moving averages and trend line · {label(focus)}</h3>
             <p className="desc">
-              Window 6 bulan menghasilkan kurva lebih halus dibanding 3 bulan, tetapi kehilangan lebih banyak titik di awal periode (NaN).
-              Garis putus-putus merah adalah tren linear hasil least squares, dengan kemiringan{" "}
-              <b>{trend.slope >= 0 ? "+" : ""}{trend.slope.toLocaleString("id-ID", { maximumFractionDigits: 1 })} model/bulan</b> pada rentang terpilih.
+              A 6-month window gives a smoother curve than a 3-month one, but loses more points at the start of the period (NaN).
+              The dashed red line is the least-squares linear trend, with a slope of{" "}
+              <b>{trend.slope >= 0 ? "+" : ""}{trend.slope.toLocaleString("en-US", { maximumFractionDigits: 1 })} models/month</b> over the selected range.
             </p>
             <div className="seg">
               {TAGS.map((t) => (
@@ -456,9 +456,9 @@ export default function Dashboard() {
               ))}
             </div>
             <Legend items={[
-              { name: "Bulanan", color: "#c7c7cc" },
-              { name: "MA 3 bulan", color: "#007aff" },
-              { name: "MA 6 bulan", color: "#34c759" },
+              { name: "Monthly", color: "#c7c7cc" },
+              { name: "3-month MA", color: "#007aff" },
+              { name: "6-month MA", color: "#34c759" },
               { name: "Polyfit d1", color: "#ff3b30", dashed: true },
             ]} />
             <div className="chart-scroll">
@@ -467,9 +467,9 @@ export default function Dashboard() {
                 <XAxis dataKey="month" tickFormatter={fmtMonth} {...axis} interval="preserveStartEnd" minTickGap={28} />
                 <YAxis tickFormatter={fmtShort} {...axis} width={48} />
                 <Tooltip {...tooltipStyle} labelFormatter={(m) => fmtMonth(String(m))} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
-                <Line type="monotone" dataKey="raw" name="Bulanan" stroke="#c7c7cc" dot={false} strokeWidth={1.5} connectNulls />
-                <Line type="monotone" dataKey="ma3" name="MA 3 bulan" stroke="#007aff" dot={false} strokeWidth={2.25} connectNulls />
-                <Line type="monotone" dataKey="ma6" name="MA 6 bulan" stroke="#34c759" dot={false} strokeWidth={2.25} connectNulls />
+                <Line type="monotone" dataKey="raw" name="Monthly" stroke="#c7c7cc" dot={false} strokeWidth={1.5} connectNulls />
+                <Line type="monotone" dataKey="ma3" name="3-month MA" stroke="#007aff" dot={false} strokeWidth={2.25} connectNulls />
+                <Line type="monotone" dataKey="ma6" name="6-month MA" stroke="#34c759" dot={false} strokeWidth={2.25} connectNulls />
                 <Line type="linear" dataKey="trend" name="Polyfit d1" stroke="#ff3b30" dot={false} strokeWidth={1.75} strokeDasharray="6 5" />
               </LineChart>
             </div>
@@ -480,27 +480,27 @@ export default function Dashboard() {
 
         <section id="insight">
           <div className="section-head">
-            <h2>Apa yang bisa disimpulkan.</h2>
-            <p>Insight dihitung otomatis dan berubah mengikuti filter.</p>
+            <h2>What we can conclude.</h2>
+            <p>Insights are computed automatically and follow the filters.</p>
           </div>
 
           <div className="grid2 insight-grid">
             <div className="chart-card">
-              <div className="kicker">Insight utama</div>
-              <h3>Ringkasan · {range}</h3>
+              <div className="kicker">Key insights</div>
+              <h3>Summary · {range}</h3>
               <ol className="insights">
                 {insights.map((s, i) => <li key={i}>{s}</li>)}
               </ol>
             </div>
 
             <div className="chart-card">
-              <div className="kicker">Tabel</div>
-              <h3>5 bulan dengan model baru terbanyak</h3>
-              <p className="desc">Diurutkan dari jumlah kategori terpilih.</p>
+              <div className="kicker">Table</div>
+              <h3>Top 5 months by new models</h3>
+              <p className="desc">Ranked by the total of the selected categories.</p>
               <table className="table">
                 <thead>
                   <tr>
-                    <th>#</th><th>Bulan</th>
+                    <th>#</th><th>Month</th>
                     {cats.map((t) => <th key={t} className="num">{label(t)}</th>)}
                     <th className="num">Total</th>
                   </tr>
@@ -520,15 +520,15 @@ export default function Dashboard() {
           </div>
 
           <div className="chart-card about">
-            <div><div className="kicker">Sumber</div><p>Hugging Face Models API (<code>{data.meta.source}</code>), diambil {data.meta.retrieved}.</p></div>
-            <div><div className="kicker">Unit analisis</div><p>Jumlah model baru per bulan berdasarkan <code>createdAt</code> (UTC) untuk <code>text-generation</code>, <code>text-to-image</code>, <code>text-to-video</code>.</p></div>
-            <div><div className="kicker">Batasan</div><p>Tag adalah klasifikasi platform, bukan seluruh produksi AI dunia. Data sebelum Maret 2022 tidak valid dan Desember 2026 belum lengkap.</p></div>
+            <div><div className="kicker">Source</div><p>Hugging Face Models API (<code>{data.meta.source}</code>), retrieved {data.meta.retrieved}.</p></div>
+            <div><div className="kicker">Unit of analysis</div><p>Number of new models per month by <code>createdAt</code> (UTC) for <code>text-generation</code>, <code>text-to-image</code>, <code>text-to-video</code>.</p></div>
+            <div><div className="kicker">Limitations</div><p>Tags are the platform's own classification, not all AI output worldwide. Data before March 2022 is not valid and December 2026 is incomplete.</p></div>
           </div>
         </section>
 
         <footer className="footer">
-          HF Model Trends · Dibangun dengan Next.js &amp; Recharts<br />
-          Data: <a href={data.meta.source} style={{ color: "inherit" }}>Hugging Face Models API</a> · Diambil {data.meta.retrieved}
+          HF Model Trends · Built with Next.js &amp; Recharts<br />
+          Data: <a href={data.meta.source} style={{ color: "inherit" }}>Hugging Face Models API</a> · Retrieved {data.meta.retrieved}
         </footer>
       </main>
     </>

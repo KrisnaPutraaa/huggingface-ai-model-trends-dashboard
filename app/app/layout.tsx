@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tren Pertumbuhan Model AI di Hugging Face (2022–2026)",
+  title: "AI Model Growth Trends on Hugging Face (2022–2026)",
   description:
-    "Dashboard interaktif tren pertumbuhan model AI teks, gambar, dan video di Hugging Face (2022–2026).",
+    "Interactive dashboard of growth trends for text, image and video AI models on Hugging Face (2022–2026).",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Pasang tema sebelum halaman tampil agar tidak berkedip */}
+        {/* Apply the theme before the page paints to avoid a flash */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`,
           }}
         />
-        {/* SF Pro dipakai otomatis di Mac/iPhone; Inter sebagai pengganti terdekat di Windows/Android */}
+        {/* SF Pro is used automatically on Mac/iPhone; Inter is the closest fallback on Windows/Android */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link

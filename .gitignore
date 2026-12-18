@@ -9,7 +9,7 @@ node_modules/
 app/.next/
 app/out/
 
-# Data mentah besar (hasil fetch, tidak perlu ke GitHub)
+# Large raw data (fetch output, not needed on GitHub)
 data/raw/*.csv
 
 # OS / editor
