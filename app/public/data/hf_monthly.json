@@ -3,7 +3,7 @@
     "source": "https://huggingface.co/api/models",
     "retrieved": "2026-12-15",
     "valid_from": "2022-03-02",
-    "note": "createdAt sebelum 2022-03-02 adalah nilai default API; model yang lebih lama dari tanggal tersebut tampil dengan tanggal itu. Jumlah model per bulan dihitung dari field createdAt (UTC), filter pipeline_tag. Total dipindai: 1.097.646 model; yang dianalisis (3 pipeline_tag, periode valid): 564.079 model.",
+    "note": "createdAt before 2022-03-02 is an API default value; models older than that date show that date instead. Monthly model counts come from the createdAt field (UTC), filtered by pipeline_tag. Total scanned: 1,097,646 models; analysed (3 pipeline_tags, valid period): 564,079 models.",
     "tags": ["text-generation", "text-to-image", "text-to-video"]
   },
   "monthly": [
